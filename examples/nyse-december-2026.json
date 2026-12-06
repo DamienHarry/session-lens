@@ -1,0 +1,36 @@
+{
+  "exchange": "NYSE core cash equities (sample interval)",
+  "source": "https://www.nyse.com/trade/hours-calendars",
+  "coverage_start": "2026-12-21",
+  "coverage_end": "2026-12-30",
+  "sessions": [
+    {
+      "date": "2026-12-21",
+      "early_close": false
+    },
+    {
+      "date": "2026-12-22",
+      "early_close": false
+    },
+    {
+      "date": "2026-12-23",
+      "early_close": false
+    },
+    {
+      "date": "2026-12-24",
+      "early_close": true
+    },
+    {
+      "date": "2026-12-28",
+      "early_close": false
+    },
+    {
+      "date": "2026-12-29",
+      "early_close": false
+    },
+    {
+      "date": "2026-12-30",
+      "early_close": false
+    }
+  ]
+}
