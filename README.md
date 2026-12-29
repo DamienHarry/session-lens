@@ -29,6 +29,31 @@ two-observation drift baseline also appears perfect on the incomplete CSV (MAE
 not establish forecast quality. Session Lens does not compute or endorse either
 metric or modify either upstream tool.
 
+## Send a date plan to CloseCast
+
+Use a window of at least 2. The plan contains only interval bounds, the window,
+and ordered expected and observed dates. It omits prices, labels and paths.
+The dates can still reveal which period you studied.
+
+```sh
+python3 session_lens.py examples/missing-early-close.csv examples/nyse-december-2026.json --start 2026-12-21 --end 2026-12-30 --window 2 --format plan > plan.json
+python3 ../closecast/closecast.py examples/missing-early-close.csv --plan plan.json
+```
+
+The second command assumes a sibling checkout of [CloseCast](https://github.com/DamienHarry/closecast).
+It checks the CSV dates against the plan and reconstructs the eligible windows,
+without trusting precomputed flags. Use strictly increasing dates and prices
+representable by a positive finite double for this handoff. The plan does not
+attest to price values or the accuracy of your schedule.
+
+The regular report adds a **fold_summary** with disjoint counts for a missing
+target alone, missing history alone, and both together. For the early-close
+example those counts are 1, 2 and 0. With either format, `--check` preserves
+the JSON and exits 1 for missing or unexpected dates or zero planned targets
+when a window was requested. Without it, valid inputs exit 0 even with gaps.
+Invalid input exits 2. Plan windows range from 2 to 1,000,000. The plan does
+not expand missing histories, so its size grows with the number of dates.
+
 ## Audit your own extract
 
 - **Prices:** one instrument, CSV with the exact two-column header `date,close`. Use the exchange's

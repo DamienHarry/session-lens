@@ -157,7 +157,8 @@ def build_folds(expected: list[str], observed: set[str], window: int) -> list[di
     return folds
 
 
-def audit(prices: Path, schedule: Path, start: str, end: str, window: Optional[int]) -> dict:
+def inventory(prices: Path, schedule: Path, start: str, end: str) -> tuple:
+    """Parse both complete inputs, then apply the same explicit date bounds."""
     start = iso_date(start, "--start")
     end = iso_date(end, "--end")
     if start > end:
@@ -169,7 +170,40 @@ def audit(prices: Path, schedule: Path, start: str, end: str, window: Optional[i
         raise InputError("requested interval is outside the stated schedule coverage")
     observed = {d for d in parse_prices(read_text(prices, "prices CSV")) if start <= d <= end}
     expected = sorted(d for d in sessions if start <= d <= end)
+    return exchange, source, observed, expected, sessions
+
+
+def make_plan(prices: Path, schedule: Path, start: str, end: str, window: int) -> dict:
+    """Date-only interchange. Never let a consumer rely on a saved 'eligible' flag."""
+    if type(window) is not int or not 2 <= window <= 1_000_000:
+        raise InputError("a CloseCast plan requires --window between 2 and 1000000")
+    _, _, observed, expected, _ = inventory(prices, schedule, start, end)
+    return {
+        "schema": "session-lens.plan.v1",
+        "start": start,
+        "end": end,
+        "window": window,
+        "expected": expected,
+        "observed": sorted(observed),
+    }
+
+
+def audit(prices: Path, schedule: Path, start: str, end: str, window: Optional[int]) -> dict:
+    if window is not None and (type(window) is not int or window < 1):
+        raise InputError("window must be a positive integer")
+    exchange, source, observed, expected, sessions = inventory(prices, schedule, start, end)
     expected_set = set(expected)
+    folds = build_folds(expected, observed, window) if window is not None else []
+    # Keep the three reasons disjoint. Adding their counts gives the number
+    # of excluded folds even when adjacent dates are missing together.
+    reasons = {"target_only": 0, "history_only": 0, "both": 0}
+    for fold in folds:
+        if fold["eligible"]:
+            continue
+        if fold["missing_target"]:
+            reasons["both" if fold["missing_history"] else "target_only"] += 1
+        else:
+            reasons["history_only"] += 1
     return {
         "exchange": exchange,
         "source": source,
@@ -180,7 +214,11 @@ def audit(prices: Path, schedule: Path, start: str, end: str, window: Optional[i
         "missing": [d for d in expected if d not in observed],
         "unexpected": sorted(observed - expected_set),
         "early_close_sessions": [d for d in expected if sessions[d]],
-        "folds": build_folds(expected, observed, window) if window is not None else [],
+        "fold_summary": {
+            "window": window, "planned": len(folds),
+            "eligible": len(folds) - sum(reasons.values()), "excluded": reasons,
+        } if window is not None else None,
+        "folds": folds,
     }
 
 
@@ -203,14 +241,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--start", required=True, help="first date, inclusive (YYYY-MM-DD)")
     parser.add_argument("--end", required=True, help="last date, inclusive (YYYY-MM-DD)")
     parser.add_argument("--window", type=positive_window, help="number of prior expected sessions per fold")
+    parser.add_argument("--format", choices=("report", "plan"), default="report",
+                        help="plan exports dates and window for CloseCast, without price values")
+    parser.add_argument("--check", action="store_true",
+                        help="exit 1 on gaps, unexpected dates, or no targets for a requested window")
     args = parser.parse_args(argv)
     try:
-        report = audit(args.prices, args.schedule, args.start, args.end, args.window)
+        maker = make_plan if args.format == "plan" else audit
+        report = maker(args.prices, args.schedule, args.start, args.end, args.window)
     except InputError as exc:
         parser.exit(2, f"{parser.prog}: error: {exc}\n")
+    if args.format == "plan":
+        issue = report["expected"] != report["observed"] or len(report["expected"]) <= args.window
+    else:
+        issue = report["missing"] or report["unexpected"] or (args.window is not None and not report["folds"])
     json.dump(report, sys.stdout, indent=2)
     sys.stdout.write("\n")
-    return 0
+    return 1 if args.check and issue else 0
 
 
 if __name__ == "__main__":

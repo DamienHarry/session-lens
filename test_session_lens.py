@@ -32,7 +32,7 @@ def prices(days):
     return "date,close\n" + "".join(f"{day},{100 + i}.25\n" for i, day in enumerate(days))
 
 
-def run_cli(price_text, schedule_document, *, start=START, end=END, window=None):
+def run_cli(price_text, schedule_document, *, start=START, end=END, window=None, extra=()):
     with tempfile.TemporaryDirectory() as workspace:
         root = Path(workspace)
         price_path, schedule_path = root / "prices.csv", root / "schedule.json"
@@ -44,6 +44,7 @@ def run_cli(price_text, schedule_document, *, start=START, end=END, window=None)
         cmd = [sys.executable, str(CLI), str(price_path), str(schedule_path), "--start", start, "--end", end]
         if window is not None:
             cmd += ["--window", str(window)]
+        cmd.extend(extra)
         return subprocess.run(cmd, cwd=root, capture_output=True, encoding="utf-8", check=False, timeout=15)
 
 
@@ -170,6 +171,49 @@ class SessionLensTests(unittest.TestCase):
         ):
             with self.subTest(sample=sample):
                 self.assert_rejected(prices(SESSIONS), sample)
+
+
+
+    def test_exclusions_are_disjoint_when_history_and_target_are_both_missing(self):
+        report = self.report(prices(day for day in SESSIONS if day not in SESSIONS[2:4]), schedule(), window=2)
+        self.assertEqual(report["fold_summary"], {
+            "window": 2, "planned": 5, "eligible": 1,
+            "excluded": {"target_only": 1, "history_only": 2, "both": 1},
+        })
+        self.assertIsNone(self.report(prices(SESSIONS), schedule())["fold_summary"])
+
+    def test_plan_is_compact_sorted_and_contains_dates_only(self):
+        observed = [*SESSIONS[1:], HOLIDAY]
+        custom = {**schedule(), "exchange": "PRIVATE", "source": "LOCAL/PRIVATE"}
+        report = self.report(prices(reversed(observed)), custom, window=2, extra=["--format", "plan"])
+        self.assertEqual(report, {
+            "schema": "session-lens.plan.v1", "start": START, "end": END,
+            "expected": SESSIONS, "observed": sorted(observed), "window": 2,
+        })
+        for window in [None, 1, 1_000_001]:
+            self.assert_rejected(prices(SESSIONS), schedule(), window=window, extra=["--format", "plan"])
+
+    def test_check_keeps_json_distinct_from_malformed_input(self):
+        for fmt in ("plan", "report"):
+            for dates, window, status in [(SESSIONS, 2, 0), (SESSIONS[1:], 2, 1),
+                                          (SESSIONS + [HOLIDAY], 2, 1), (SESSIONS, 7, 1)]:
+                with self.subTest(fmt=fmt, dates=dates, window=window):
+                    result = run_cli(prices(dates), schedule(), window=window, extra=["--check", "--format", fmt])
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertIsInstance(json.loads(result.stdout), dict)
+                    self.assertEqual(result.stderr, "")
+
+    def test_every_missing_pattern_in_the_seven_day_excerpt(self):
+        from session_lens import build_folds
+        for mask in range(1 << len(SESSIONS)):
+            observed = {d for i, d in enumerate(SESSIONS) if (mask >> i) & 1}
+            observed.add(HOLIDAY)
+            for width in range(1, 8):
+                records = build_folds(SESSIONS, observed, width)
+                for i, record in enumerate(records, width):
+                    self.assertEqual(record["eligible"], set(SESSIONS[i-width:i+1]) <= observed)
+                    self.assertEqual(record["missing_history"],
+                                     [d for d in SESSIONS[i-width:i] if d not in observed])
 
 
 if __name__ == "__main__":
