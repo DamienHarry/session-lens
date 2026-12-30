@@ -1,0 +1,52 @@
+{
+  "schema": "session-lens.recovery.v1",
+  "window": 2,
+  "budget": 2,
+  "expected_sessions": 9,
+  "missing_count": 3,
+  "unexpected_count": 0,
+  "planned_folds": 7,
+  "eligible_before": 1,
+  "eligible_if_recovered": 5,
+  "newly_eligible_count": 4,
+  "requested_count": 2,
+  "unused_budget": 0,
+  "optimal_sets": "1",
+  "required_count": 2,
+  "alternative_count": 0,
+  "by_budget": [
+    {
+      "budget": 0,
+      "eligible": 1,
+      "needed": 0,
+      "optimal_sets": "1"
+    },
+    {
+      "budget": 1,
+      "eligible": 3,
+      "needed": 1,
+      "optimal_sets": "1"
+    },
+    {
+      "budget": 2,
+      "eligible": 5,
+      "needed": 2,
+      "optimal_sets": "1"
+    }
+  ],
+  "request": [
+    "2026-01-09",
+    "2026-01-12"
+  ],
+  "required": [
+    "2026-01-09",
+    "2026-01-12"
+  ],
+  "alternatives": [],
+  "newly_eligible_targets": [
+    "2026-01-09",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-14"
+  ]
+}

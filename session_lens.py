@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -241,22 +242,46 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--start", required=True, help="first date, inclusive (YYYY-MM-DD)")
     parser.add_argument("--end", required=True, help="last date, inclusive (YYYY-MM-DD)")
     parser.add_argument("--window", type=positive_window, help="number of prior expected sessions per fold")
-    parser.add_argument("--format", choices=("report", "plan"), default="report",
-                        help="plan exports dates and window for CloseCast, without price values")
+    parser.add_argument("--format", choices=("report", "plan", "recovery"), default="report",
+                        help="report gaps, export a dates-only plan, or optimize archive lookups")
+    parser.add_argument("--budget", type=int, help="maximum closes to request with --format recovery")
+    parser.add_argument("--counts", action="store_true", help="omit dates from a recovery report")
+    parser.add_argument("--output", type=Path, help="save UTF-8 JSON to a new file")
     parser.add_argument("--check", action="store_true",
                         help="exit 1 on gaps, unexpected dates, or no targets for a requested window")
     args = parser.parse_args(argv)
+    if args.format != "recovery" and (args.budget is not None or args.counts):
+        parser.error("--budget and --counts apply only to --format recovery")
+    if args.format == "recovery" and (args.window is None or args.budget is None):
+        parser.error("recovery requires --window and --budget")
     try:
-        maker = make_plan if args.format == "plan" else audit
-        report = maker(args.prices, args.schedule, args.start, args.end, args.window)
+        if args.format == "recovery":
+            from recovery import plan_recovery
+            _, _, observed, expected, _ = inventory(args.prices, args.schedule, args.start, args.end)
+            try:
+                report = plan_recovery(expected, observed, args.window, args.budget, counts=args.counts)
+            except ValueError as exc:
+                raise InputError(str(exc)) from exc
+        else:
+            maker = make_plan if args.format == "plan" else audit
+            report = maker(args.prices, args.schedule, args.start, args.end, args.window)
     except InputError as exc:
         parser.exit(2, f"{parser.prog}: error: {exc}\n")
     if args.format == "plan":
         issue = report["expected"] != report["observed"] or len(report["expected"]) <= args.window
+    elif args.format == "recovery":
+        issue = report["missing_count"] or report["unexpected_count"] or not report["planned_folds"]
     else:
         issue = report["missing"] or report["unexpected"] or (args.window is not None and not report["folds"])
-    json.dump(report, sys.stdout, indent=2)
-    sys.stdout.write("\n")
+    payload = json.dumps(report, indent=2) + "\n"
+    if args.output is None:
+        sys.stdout.write(payload)
+    else:
+        try:
+            with open(args.output, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as stream:
+                stream.write(payload.encode("utf-8"))
+        except OSError:
+            parser.exit(2, "could not write JSON, choose a writable and unused file name\n")
     return 1 if args.check and issue else 0
 
 

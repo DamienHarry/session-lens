@@ -19,5 +19,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - run: python -B -m unittest test_session_lens.py
+      - run: python -B -m unittest test_recovery.py test_session_lens.py
+      - run: python -B session_lens.py examples/recovery.csv examples/nine-sessions.json --start 2026-01-05 --end 2026-01-15 --window 2 --format recovery --budget 2 --counts
       - run: python -B session_lens.py examples/complete.csv examples/nyse-december-2026.json --start 2026-12-21 --end 2026-12-30 --window 2 --check

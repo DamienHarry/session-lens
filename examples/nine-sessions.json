@@ -1,0 +1,44 @@
+{
+  "exchange": "Fictional nine-session calendar",
+  "source": "Synthetic training example",
+  "coverage_start": "2026-01-05",
+  "coverage_end": "2026-01-15",
+  "sessions": [
+    {
+      "date": "2026-01-05",
+      "early_close": false
+    },
+    {
+      "date": "2026-01-06",
+      "early_close": false
+    },
+    {
+      "date": "2026-01-07",
+      "early_close": false
+    },
+    {
+      "date": "2026-01-08",
+      "early_close": false
+    },
+    {
+      "date": "2026-01-09",
+      "early_close": true
+    },
+    {
+      "date": "2026-01-12",
+      "early_close": false
+    },
+    {
+      "date": "2026-01-13",
+      "early_close": false
+    },
+    {
+      "date": "2026-01-14",
+      "early_close": false
+    },
+    {
+      "date": "2026-01-15",
+      "early_close": false
+    }
+  ]
+}
