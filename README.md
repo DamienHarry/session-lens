@@ -13,12 +13,16 @@ Python 3.9+ with the standard library. All examples use fictional prices.
 An archive has nine scheduled sessions. Three prices are missing. Each prediction
 needs the target close and the preceding two closes.
 
-| January | 05 | 06 | 07 | 08 | 09 | 12 | 13 | 14 | 15 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Price | 100 | ? | 104 | 102 | ? | ? | 105 | 106 | 103 |
-| Intact target now | · | · | × | × | × | × | × | × | ✓ |
-| Recover Jan 6 | · | · | ✓ | ✓ | × | × | × | × | ✓ |
-| Recover Jan 9 and 12 | · | · | × | × | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Request | Added targets | Total |
+| --- | --- | ---: |
+| None | None | 1 |
+| Jan 6 | Jan 7, 8 | 3 |
+| Jan 9, 12 | Jan 9, 12, 13, 14 | 5 |
+| All three | All six | 7 |
+
+The [price file](examples/recovery.csv) contains six closes. The
+[schedule](examples/nine-sessions.json) includes all nine dates.
+January 15 is the only intact target before any request.
 
 ```sh
 python3 session_lens.py examples/recovery.csv examples/nine-sessions.json --start 2026-01-05 --end 2026-01-15 --window 2 --format recovery --budget 2
